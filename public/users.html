@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户与审计 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>👥 用户与审计</h1>
+                <div class="header-actions">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="users">用户管理</button>
+                        <button class="tab-btn" data-tab="audit">审计日志</button>
+                    </div>
+                </div>
+            </div>
+            <div class="page-body">
+                <div id="denied" class="empty-block" style="display:none;">需要管理员权限访问本页。</div>
+                <section id="tab-users">
+                    <div class="card"><div class="card-header"><h3>用户列表</h3></div>
+                    <div class="card-body" style="overflow:auto;"><table class="data-table" id="userTable"></table></div></div>
+                </section>
+                <section id="tab-audit" style="display:none;">
+                    <div class="card mb-2"><div class="card-body" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
+                        <input id="auditUser" class="form-control" style="max-width:200px;" placeholder="按用户名筛选">
+                        <input id="auditAction" class="form-control" style="max-width:200px;" placeholder="按操作筛选 (如 login)">
+                        <button class="btn btn-sm btn-ghost" id="auditFilterBtn">筛选</button>
+                        <button class="btn btn-sm btn-primary" id="auditExportBtn">导出CSV</button>
+                    </div></div>
+                    <div class="card"><div class="card-body" style="overflow:auto;"><table class="data-table" id="auditTable"></table></div></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal" id="userModal">
+        <div class="modal-content" style="max-width:440px;">
+            <div class="modal-header"><h3>编辑用户</h3><button class="modal-close" onclick="Utils.hideModal('userModal')">×</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="uId">
+                <div class="form-group"><label class="form-label">用户名</label><input id="uName" class="form-control" disabled></div>
+                <div class="form-group"><label class="form-label">角色</label><select id="uRole" class="form-control"><option value="admin">管理员</option><option value="user">授权用户</option></select></div>
+                <div class="form-group"><label class="form-label">授权码 (置空则收回写权限)</label><input id="uAuth" class="form-control" placeholder="如 test12"></div>
+                <div class="form-group"><label class="form-label">状态</label><select id="uStatus" class="form-control"><option value="1">启用</option><option value="0">禁用</option></select></div>
+                <div class="form-group"><label class="form-label">重置密码 (留空不改)</label><input id="uPass" type="password" class="form-control"></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-ghost" onclick="Utils.hideModal('userModal')">取消</button><button class="btn btn-primary" id="saveUserBtn">保存</button></div>
+        </div>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+        Nav.init();
+        if (!Auth.isAdmin()) {
+            document.getElementById('denied').style.display = 'block';
+            document.getElementById('tab-users').style.display = 'none';
+            document.querySelector('.tabs').style.display = 'none';
+        } else {
+            document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+                b.classList.add('active');
+                document.getElementById('tab-users').style.display = b.dataset.tab === 'users' ? '' : 'none';
+                document.getElementById('tab-audit').style.display = b.dataset.tab === 'audit' ? '' : 'none';
+                if (b.dataset.tab === 'audit') loadAudit();
+            }));
+            loadUsers();
+        }
+
+        async function loadUsers() {
+            try {
+                const d = await API.get('/admin?action=users&per_page=100');
+                let rows = '<tr><th>ID</th><th>用户名</th><th>角色</th><th>授权码</th><th>状态</th><th>创建时间</th><th>操作</th></tr>';
+                d.users.forEach(u => {
+                    rows += `<tr><td>${u.id}</td><td>${Utils.escapeHtml(u.username)}</td><td>${Utils.roleBadge(u.role)}</td>
+                        <td class="text-mono">${u.auth_code||'-'}</td>
+                        <td>${u.status?'<span class="badge badge-completed">启用</span>':'<span class="badge badge-aborted">禁用</span>'}</td>
+                        <td>${Utils.formatDateShort(u.created_at)}</td>
+                        <td><button class="btn btn-xs btn-ghost" onclick='editUser(${JSON.stringify(u)})'>编辑</button>
+                        <button class="btn btn-xs btn-danger" onclick="delUser(${u.id})">删除</button></td></tr>`;
+                });
+                document.getElementById('userTable').innerHTML = rows;
+            } catch (e) { Utils.showToast('加载失败: ' + e.message, 'error'); }
+        }
+
+        function editUser(u) {
+            document.getElementById('uId').value = u.id;
+            document.getElementById('uName').value = u.username;
+            document.getElementById('uRole').value = u.role === 'admin' ? 'admin' : 'user';
+            document.getElementById('uAuth').value = u.auth_code || '';
+            document.getElementById('uStatus').value = u.status ? '1' : '0';
+            document.getElementById('uPass').value = '';
+            Utils.showModal('userModal');
+        }
+
+        document.getElementById('saveUserBtn').onclick = async () => {
+            const id = document.getElementById('uId').value;
+            const body = {
+                role: document.getElementById('uRole').value,
+                auth_code: document.getElementById('uAuth').value.trim() || null,
+                status: document.getElementById('uStatus').value === '1',
+            };
+            const pass = document.getElementById('uPass').value;
+            if (pass) body.password = pass;
+            try { await API.put(`/admin?id=${id}`, body); Utils.showToast('已保存', 'success'); Utils.hideModal('userModal'); loadUsers(); }
+            catch (e) { Utils.showToast('保存失败: ' + e.message, 'error'); }
+        };
+
+        async function delUser(id) {
+            if (!Utils.confirm('确定删除该用户？')) return;
+            try { await API.delete(`/admin?id=${id}`); Utils.showToast('已删除', 'success'); loadUsers(); }
+            catch (e) { Utils.showToast('删除失败: ' + e.message, 'error'); }
+        }
+
+        async function loadAudit() {
+            const q = new URLSearchParams({ per_page: 100,
+                user: document.getElementById('auditUser').value,
+                action_filter: document.getElementById('auditAction').value });
+            try {
+                const d = await API.get('/admin?action=audit&' + q.toString());
+                let rows = '<tr><th>时间</th><th>用户</th><th>操作</th><th>资源</th><th>详情</th><th>IP</th></tr>';
+                d.logs.forEach(l => { rows += `<tr><td>${Utils.formatDate(l.created_at)}</td><td>${Utils.escapeHtml(l.username||'-')}</td>
+                    <td><span class="badge badge-running">${l.action}</span></td><td>${l.resource_type||'-'}${l.resource_id?(' #'+l.resource_id):''}</td>
+                    <td class="text-dim" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;">${Utils.escapeHtml(l.details||'-')}</td><td class="text-mono">${l.ip_address||'-'}</td></tr>`; });
+                document.getElementById('auditTable').innerHTML = rows;
+            } catch (e) { Utils.showToast('加载失败: ' + e.message, 'error'); }
+        }
+        document.getElementById('auditFilterBtn')?.addEventListener('click', loadAudit);
+        document.getElementById('auditExportBtn')?.addEventListener('click', () => {
+            const q = new URLSearchParams({ user: document.getElementById('auditUser').value, action_filter: document.getElementById('auditAction').value });
+            Utils.downloadBinary('/admin?action=audit_export&' + q.toString(), 'audit_log.csv');
+        });
+    </script>
+</body>
+</html>

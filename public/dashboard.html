@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时监控大屏 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="icon" type="image/png" href="/assets/logomini.png">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>📊 实时监控大屏</h1>
+                <div class="header-actions">
+                    <button class="btn btn-sm btn-ghost" id="pickTestBtn">选择试验</button>
+                    <span id="runningStatus" class="badge badge-pending">无活动试验</span>
+                    <span class="text-dim text-mono" id="currentTime"></span>
+                </div>
+            </div>
+            <div class="page-body">
+                <div class="dashboard-header-bar mb-2 animate-fade-in">
+                    <div class="header-title" id="dashProjectName"><img src="/assets/logomini.png" alt="" style="height:22px;width:22px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:8px;">管道补口自动剥离系统</div>
+                    <div class="header-status">
+                        <div class="status-item"><span>试样编号:</span><span class="value" id="dashSampleNo">-</span></div>
+                        <div class="status-item"><span>当前位移:</span><span class="value" id="dashPosition">0 mm</span></div>
+                        <div class="status-item"><span>剩余时间:</span><span class="value" id="dashEta">-</span></div>
+                        <div class="status-item"><span>进度:</span><span class="value" id="dashProgress">0%</span></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-4 mb-2">
+                    <div class="stat-card accent-cyan animate-fade-in-up stagger-1">
+                        <div class="stat-label">平均剥离力</div>
+                        <div class="stat-value" id="statAvgForce">0<span class="stat-unit"> N</span></div>
+                    </div>
+                    <div class="stat-card accent-blue animate-fade-in-up stagger-2">
+                        <div class="stat-label">峰值剥离力</div>
+                        <div class="stat-value" id="statMaxForce">0<span class="stat-unit"> N</span></div>
+                    </div>
+                    <div class="stat-card accent-success animate-fade-in-up stagger-3">
+                        <div class="stat-label">活动条带</div>
+                        <div class="stat-value" id="statActiveStrips">0<span class="stat-unit"> /30</span></div>
+                    </div>
+                    <div class="stat-card accent-warning animate-fade-in-up stagger-4">
+                        <div class="stat-label">剥离速度</div>
+                        <div class="stat-value" id="statSpeed">0<span class="stat-unit"> mm/min</span></div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="dashboard-chart-card col-span-3 row-span-3 animate-slide-up stagger-1">
+                        <div class="card-title"><span class="icon">▤</span> 补口直线剥离示意</div>
+                        <div class="pipe-canvas-container"><canvas id="pipeCanvas"></canvas></div>
+                    </div>
+
+                    <div class="dashboard-chart-card col-span-6 row-span-3 animate-slide-up stagger-2">
+                        <div class="card-title"><span class="icon">〰</span> 实时剥离力-位移曲线</div>
+                        <div class="chart-container" id="realtimeChart"></div>
+                    </div>
+
+                    <div class="dashboard-chart-card col-span-3 row-span-3 animate-slide-up stagger-3">
+                        <div class="card-title"><span class="icon">▦</span> 各条带实时剥离力</div>
+                        <div class="force-gauge-grid" id="stripGrid"></div>
+                        <div class="overall-progress mt-2">
+                            <div class="progress-label"><span class="label">总进度</span><span class="value" id="progressPercent">0%</span></div>
+                            <div class="progress-bar"><div class="progress-fill" id="progressBar" style="width:0%"></div></div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-chart-card col-span-6 row-span-2 animate-slide-up stagger-4">
+                        <div class="card-title"><span class="icon">▮</span> 条带剥离力对比</div>
+                        <div class="chart-container" id="forceBarChart"></div>
+                    </div>
+
+                    <div class="dashboard-chart-card col-span-3 row-span-2 animate-slide-up stagger-5">
+                        <div class="card-title"><span class="icon">◔</span> 剥离力幅值分布</div>
+                        <div class="chart-container" id="forceDistChart"></div>
+                    </div>
+
+                    <div class="dashboard-chart-card col-span-3 row-span-2 animate-slide-up stagger-6">
+                        <div class="card-title"><span class="icon">⚠</span> 实时报警</div>
+                        <ul class="activity-list" id="alarmList">
+                            <li class="empty-hint">暂无报警</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal" id="testModal">
+        <div class="modal-content" style="max-width:520px;">
+            <div class="modal-header"><h3>选择监控试验</h3><button class="modal-close" onclick="Utils.hideModal('testModal')">×</button></div>
+            <div class="modal-body"><div id="testPickList" class="pick-list"></div></div>
+        </div>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/charts.js"></script>
+    <script src="/js/pipe-visual.js"></script>
+    <script>
+        Nav.init();
+        let pollTimer = null, activeTestId = null, threshold = CONFIG.PASS_THRESHOLD;
+
+        function updateClock() {
+            document.getElementById('currentTime').textContent = new Date().toLocaleString('zh-CN');
+        }
+        setInterval(updateClock, 1000); updateClock();
+
+        function initStripGrid(n = 30) {
+            let html = '';
+            for (let i = 1; i <= n; i++) {
+                html += `<div class="force-gauge-cell" id="gauge-${i}"><div class="gauge-label">#${i}</div><div class="gauge-value" id="gv-${i}">0</div><div class="gauge-unit">N</div></div>`;
+            }
+            document.getElementById('stripGrid').innerHTML = html;
+        }
+
+        Charts.realtimeForceChart('realtimeChart', 30);
+        Charts.forceBarChart('forceBarChart', Array.from({length:30}, (_, i) => `#${i+1}`), new Array(30).fill(0), threshold);
+        Charts.histogramChart('forceDistChart', [], threshold);
+        PeelVisual.init('pipeCanvas', 30, threshold);
+        initStripGrid();
+
+        async function findActiveTest() {
+            for (const st of ['running', 'paused', 'completed']) {
+                try {
+                    const res = await API.get(`/tests?status=${st}&per_page=1`);
+                    if (res.tests && res.tests.length) { setActiveTest(res.tests[0], st); return; }
+                } catch (e) {}
+            }
+            document.getElementById('runningStatus').textContent = '无活动试验';
+        }
+
+        function setActiveTest(test, st) {
+            activeTestId = test.id;
+            threshold = parseFloat(test.pass_threshold || 70);
+            PeelVisual.threshold = threshold;
+            document.getElementById('dashSampleNo').textContent = test.sample_no || '-';
+            document.getElementById('dashProjectName').innerHTML =
+                `<img src="/assets/logomini.png" alt="" style="height:22px;width:22px;border-radius:50%;vertical-align:middle;margin-right:8px;">${Utils.escapeHtml(test.project_name || '补口剥离试验')}`;
+            initStripGrid(test.strip_count || 30);
+            if (st === 'completed' || st === 'aborted') { pollOnce(); } else { startPolling(); }
+        }
+
+        function startPolling() {
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(pollOnce, CONFIG.POLLING_INTERVAL);
+            pollOnce();
+        }
+
+        async function pollOnce() {
+            if (!activeTestId) return;
+            try { updateDashboard(await API.get(`/realtime_poll?test_id=${activeTestId}`)); }
+            catch (e) { console.error('poll', e); }
+        }
+
+        function updateDashboard(data) {
+            if (!data) return;
+            const s = data.stats || {};
+            document.getElementById('statAvgForce').innerHTML = `${Utils.formatNumber(s.avg_force,1)}<span class="stat-unit"> N</span>`;
+            document.getElementById('statMaxForce').innerHTML = `${Utils.formatNumber(s.max_force,1)}<span class="stat-unit"> N</span>`;
+            document.getElementById('statActiveStrips').innerHTML = `${s.active_strips||0}<span class="stat-unit"> /${s.strip_count||30}</span>`;
+            document.getElementById('statSpeed').innerHTML = `${Utils.formatNumber(data.speed,0)}<span class="stat-unit"> mm/min</span>`;
+
+            const progress = data.progress || 0;
+            document.getElementById('dashPosition').textContent = `${Utils.formatNumber(data.position_mm,0)} mm`;
+            document.getElementById('dashProgress').textContent = `${Utils.formatNumber(progress,1)}%`;
+            document.getElementById('progressPercent').textContent = `${Utils.formatNumber(progress,1)}%`;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            const eta = data.eta_seconds || 0;
+            document.getElementById('dashEta').textContent = eta > 0 ? `${Math.floor(eta/60)}分${Math.round(eta%60)}秒` : '-';
+
+            PeelVisual.updateData(data.latest, progress, s.strip_count);
+
+            const n = s.strip_count || 30;
+            const forces = new Array(n).fill(0);
+            (data.latest || []).forEach(d => {
+                const idx = d.strip_number - 1;
+                forces[idx] = parseFloat(d.force_n);
+                const valEl = document.getElementById(`gv-${d.strip_number}`);
+                const cell = document.getElementById(`gauge-${d.strip_number}`);
+                if (valEl) valEl.textContent = forces[idx].toFixed(0);
+                if (cell) {
+                    cell.className = 'force-gauge-cell' + (forces[idx] > 5 ? ' active' : '');
+                    if (forces[idx] > 5 && forces[idx] < threshold) cell.classList.add('warning');
+                }
+            });
+
+            Charts.update('forceBarChart', { series: [{ data: forces.map((v,i) => ({ value: Number(v.toFixed(1)),
+                itemStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+                    { offset:0, color: v < threshold ? '#ff3366' : CHART_THEME.color[i % CHART_THEME.color.length] },
+                    { offset:1, color:'rgba(0,0,0,0.3)' }]) } })) }] });
+
+            // 直方图
+            const positive = forces.filter(f => f > 0);
+            if (positive.length) {
+                const bins = [];
+                for (let b = 0; b < 20; b++) { bins.push({ x: b*5 + 2.5, count: 0 }); }
+                positive.forEach(f => { const i = Math.min(19, Math.floor(f/5)); bins[i].count++; });
+                Charts.histogramChart('forceDistChart', bins.filter(b => b.x <= 105), threshold);
+            }
+
+            // 实时曲线
+            if (data.series) {
+                const series = [];
+                for (let i = 1; i <= n; i++) series.push({ data: (data.series[i] || []) });
+                Charts.update('realtimeChart', { series: series.map((s2,i) => ({ ...s2, name:`条带${i+1}`,
+                    type:'line', smooth:true, symbol:'none', sampling:'lttb', lineStyle:{ width:1.3 } })) });
+            }
+
+            // 报警
+            const alarmList = document.getElementById('alarmList');
+            if (data.alarms && data.alarms.length) {
+                alarmList.innerHTML = data.alarms.map(a => `<li class="activity-item">
+                    <span class="activity-dot" style="background:${a.level==='danger'?'#ff3366':'#ffaa00'}"></span>
+                    <span class="activity-text">${Utils.escapeHtml(a.msg)}</span></li>`).join('');
+            } else {
+                alarmList.innerHTML = '<li class="empty-hint">运行正常，暂无报警</li>';
+            }
+
+            const rs = document.getElementById('runningStatus');
+            if (data.is_running) { rs.className = 'badge badge-running'; rs.textContent = '运行中'; }
+            else if (data.is_paused) { rs.className = 'badge badge-paused'; rs.textContent = '已暂停'; }
+            else if (data.test && data.test.status === 'completed') {
+                rs.className = 'badge badge-completed'; rs.textContent = '已完成';
+                if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            } else if (data.test && data.test.status === 'aborted') {
+                rs.className = 'badge badge-aborted'; rs.textContent = '已中止';
+                if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            }
+        }
+
+        document.getElementById('pickTestBtn').addEventListener('click', async () => {
+            const list = document.getElementById('testPickList');
+            list.innerHTML = '<div class="loading-spinner"></div>';
+            Utils.showModal('testModal');
+            try {
+                const res = await API.get('/tests?per_page=50');
+                if (!res.tests || !res.tests.length) { list.innerHTML = '<div class="empty-hint">暂无试验，请先在“试验控制”创建并启动</div>'; return; }
+                list.innerHTML = res.tests.map(t => `<div class="pick-item" onclick="selectTest(${t.id})">
+                    <div><strong>${Utils.escapeHtml(t.sample_no)}</strong> <span class="text-dim">${Utils.escapeHtml(t.project_name||'')}</span></div>
+                    ${Utils.statusBadge(t.status)}</div>`).join('');
+            } catch (e) { list.innerHTML = `<div class="empty-hint">加载失败: ${e.message}</div>`; }
+        });
+
+        async function selectTest(id) {
+            Utils.hideModal('testModal');
+            try { const res = await API.get(`/tests?id=${id}`); setActiveTest(res.test, res.test.status); }
+            catch (e) { Utils.showToast('加载失败', 'error'); }
+        }
+
+        findActiveTest();
+    </script>
+</body>
+</html>

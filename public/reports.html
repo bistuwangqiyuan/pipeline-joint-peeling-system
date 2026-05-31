@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>试验报告 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>📋 试验报告</h1>
+                <div class="header-actions">
+                    <select id="projectFilter" class="form-control" style="max-width:220px;"></select>
+                    <button class="btn btn-sm btn-primary" id="batchZipBtn">批量导出ZIP</button>
+                </div>
+            </div>
+            <div class="page-body">
+                <div class="grid" style="grid-template-columns:300px 1fr;gap:1rem;align-items:start;">
+                    <div class="card">
+                        <div class="card-header"><h3>试验列表</h3></div>
+                        <div class="card-body" style="padding:0.5rem;"><div id="testList" class="pick-list" style="max-height:70vh;overflow:auto;"></div></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+                            <h3>报告预览</h3>
+                            <div id="reportActions" style="display:none;">
+                                <button class="btn btn-sm btn-ghost" onclick="window.print()">打印</button>
+                                <button class="btn btn-sm btn-ghost" id="csvBtn">导出CSV</button>
+                                <button class="btn btn-sm btn-primary" id="docxBtn">导出Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body" id="reportArea"><div class="empty-hint">请选择左侧试验查看报告</div></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+        Nav.init();
+        let currentReportId = null;
+
+        async function loadProjects() {
+            try {
+                const res = await API.get('/projects?per_page=100');
+                document.getElementById('projectFilter').innerHTML = '<option value="">全部项目</option>' +
+                    (res.projects||[]).map(p => `<option value="${p.id}">${Utils.escapeHtml(p.name)}</option>`).join('');
+            } catch (e) {}
+        }
+
+        async function loadTests() {
+            const pid = document.getElementById('projectFilter').value;
+            try {
+                const res = await API.get('/tests?per_page=100' + (pid ? `&project_id=${pid}` : ''));
+                const list = document.getElementById('testList');
+                if (!res.tests || !res.tests.length) { list.innerHTML = '<div class="empty-hint">暂无试验</div>'; return; }
+                list.innerHTML = res.tests.map(t => `<div class="pick-item" onclick="loadReport(${t.id}, this)">
+                    <div><strong>${Utils.escapeHtml(t.sample_no)}</strong><br><span class="text-dim" style="font-size:0.72rem;">${Utils.escapeHtml(t.project_name||'')}</span></div>
+                    ${Utils.statusBadge(t.status)}</div>`).join('');
+            } catch (e) {}
+        }
+        document.getElementById('projectFilter').addEventListener('change', loadTests);
+
+        async function loadReport(id, el) {
+            currentReportId = id;
+            document.querySelectorAll('#testList .pick-item').forEach(i => i.classList.remove('selected'));
+            if (el) el.classList.add('selected');
+            const area = document.getElementById('reportArea');
+            area.innerHTML = '<div class="loading-block"><div class="loading-spinner"></div> 生成报告中...</div>';
+            try {
+                const d = await API.get(`/report?action=json&test_id=${id}`);
+                document.getElementById('reportActions').style.display = '';
+                area.innerHTML = renderReport(d);
+            } catch (e) { area.innerHTML = `<div class="empty-hint">加载失败: ${e.message}</div>`; }
+        }
+
+        function renderReport(d) {
+            const t = d.test, s = d.summary;
+            const verdict = s.pass_rate >= 80 ? '合格' : (s.pass_rate >= 60 ? '基本合格' : '不合格');
+            const vClass = s.pass_rate >= 80 ? 'completed' : (s.pass_rate >= 60 ? 'paused' : 'aborted');
+            const info = [['项目名称', t.project_name], ['试样编号', t.sample_no], ['管径规格', t.pipe_spec],
+                ['补口位置', t.joint_position||'-'], ['操作员', t.operator||'-'], ['责任人', t.responsible||'-'],
+                ['开始时间', Utils.formatDate(t.started_at)], ['结束时间', Utils.formatDate(t.ended_at)], ['状态', STATUS_LABELS[t.status]||t.status]];
+            const params = [['剥离速度', t.peel_speed+' mm/min'], ['最大行程', t.max_travel+' mm'], ['采样频率', t.sample_rate+' Hz'],
+                ['条带数量', (t.strip_count||30)+' × '+(t.strip_width||20)+' mm'], ['合格阈值', d.threshold+' N'],
+                ['力传感器', 'S型 0–1000N ±0.1%FS'], ['执行机构', '伺服电动缸 + 直线位移传感器'], ['环境温度', (t.ambient_temp||'-')+' °C'], ['相对湿度', (t.humidity||'-')+' %']];
+            const tbl = arr => '<table class="data-table report-kv">' + arr.map(r => `<tr><th>${r[0]}</th><td>${Utils.escapeHtml(String(r[1]??'-'))}</td></tr>`).join('') + '</table>';
+            let stripRows = '<tr><th>条带</th><th>平均力(N)</th><th>峰值(N)</th><th>最小(N)</th><th>标准差</th><th>判定</th></tr>';
+            d.results.forEach(r => { stripRows += `<tr><td>${r.strip_number}</td><td>${r.avg_force}</td><td>${r.max_force}</td><td>${r.min_force}</td><td>${r.std_force}</td><td>${r.pass_fail?'合格':'不合格'}</td></tr>`; });
+            return `<div class="report-doc">
+                <div class="report-head"><img src="/assets/logo.png" style="height:40px;"><h2>管道补口防腐层剥离试验报告</h2><div class="text-dim">${Utils.escapeHtml(d.company)}</div></div>
+                <h4>一、试验概况</h4>${tbl(info)}
+                <h4>二、试验参数与设备</h4>${tbl(params)}
+                <h4>三、各条带剥离力统计</h4><table class="data-table">${stripRows}</table>
+                <h4>四、数据分析</h4><p>共采集 ${s.strip_count} 条剥离条带，平均剥离力 ${s.avg_force} N，峰值 ${s.max_force} N，最小 ${s.min_force} N；按阈值 ${d.threshold} N 判定，合格 ${s.pass_count} 条，合格率 ${s.pass_rate}%。剥离力沿轴向呈“平台—缺陷下凹”分布特征。</p>
+                <h4>五、合格性判定结论</h4><p>综合判定：<span class="badge badge-${vClass}" style="font-size:1rem;">${verdict}（合格率 ${s.pass_rate}%）</span></p>
+                <h4>六、备注与签署</h4><p>备注：${Utils.escapeHtml(t.notes||'无')}</p>
+                <p class="text-dim">报告生成时间：${d.generated_at}</p>
+                <div class="sign-row"><span>检测人：____________</span><span>审核人：____________</span><span>日期：____________</span></div>
+            </div>`;
+        }
+
+        document.getElementById('docxBtn').onclick = () => {
+            if (currentReportId) Utils.downloadBinary(`/report?action=docx&test_id=${currentReportId}`, `report_${currentReportId}.docx`);
+        };
+        document.getElementById('csvBtn').onclick = () => {
+            if (currentReportId) Utils.downloadCSV(`/data?action=export&test_id=${currentReportId}`, `test_${currentReportId}.csv`);
+        };
+        document.getElementById('batchZipBtn').onclick = () => {
+            const pid = document.getElementById('projectFilter').value;
+            Utils.downloadBinary(`/report?action=zip${pid?`&project_id=${pid}`:''}`, 'reports.zip');
+        };
+
+        loadProjects();
+        loadTests();
+    </script>
+</body>
+</html>

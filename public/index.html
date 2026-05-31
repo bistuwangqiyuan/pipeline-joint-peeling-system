@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="icon" type="image/png" href="/assets/logomini.png">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <style>
+        .login-bg-hero {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: url('/assets/pipeline.jpg') center center / cover no-repeat;
+            z-index: 0;
+        }
+        .login-bg-hero::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(6,10,26,0.92) 0%, rgba(10,14,39,0.85) 50%, rgba(0,40,100,0.80) 100%);
+        }
+        .login-bg-particles {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .login-bg-particles .particle {
+            position: absolute;
+            width: 2px; height: 2px;
+            background: var(--accent-cyan);
+            border-radius: 50%;
+            opacity: 0.3;
+            animation: float-particle linear infinite;
+        }
+        @keyframes float-particle {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            10% { opacity: 0.4; }
+            90% { opacity: 0.4; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+        .login-container { z-index: 2; position: relative; }
+        .login-brand-logo {
+            display: block;
+            margin: 0 auto 0.8rem;
+            height: 48px;
+            filter: brightness(1.1);
+        }
+        .login-brand-icon {
+            display: block;
+            margin: 0 auto 0.6rem;
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(196,18,48,0.4), 0 0 60px rgba(196,18,48,0.15);
+            border: 3px solid rgba(196,18,48,0.5);
+        }
+        .login-banner {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            z-index: 2;
+            background: rgba(6,10,26,0.85);
+            backdrop-filter: blur(8px);
+            border-top: 2px solid rgba(196,18,48,0.3);
+            overflow: hidden;
+        }
+        .login-banner-imgs {
+            display: flex;
+            height: 100%;
+            gap: 2px;
+            flex: 1;
+            opacity: 0.35;
+        }
+        .login-banner-imgs img {
+            height: 100%;
+            flex: 1;
+            object-fit: cover;
+            min-width: 0;
+        }
+        .login-banner-text {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--text-secondary);
+            font-size: 0.72rem;
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(0,0,0,0.8);
+            white-space: nowrap;
+            padding: 0.3rem 1.5rem;
+            background: rgba(6,10,26,0.6);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-bg-hero"></div>
+    <div class="login-bg-particles" id="particles"></div>
+
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-logo">
+                <img src="/assets/logomini.png" alt="国家管网" class="login-brand-icon">
+                <img src="/assets/logo.png" alt="国家管网 PipeChina" class="login-brand-logo">
+                <h2>管道补口自动剥离系统</h2>
+                <p>Pipeline Joint-Coating Automatic Peeling System</p>
+            </div>
+
+            <form class="login-form" id="loginForm" onsubmit="return handleLogin(event)">
+                <div class="form-group">
+                    <label class="form-label">用户名</label>
+                    <input type="text" class="form-input" id="username" placeholder="请输入用户名" autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">密码</label>
+                    <input type="password" class="form-input" id="password" placeholder="请输入密码" autocomplete="current-password">
+                </div>
+                <div id="loginError" class="form-error" style="display:none; margin-bottom:0.75rem;"></div>
+                <button type="submit" class="btn btn-primary btn-lg" id="loginBtn" style="width:100%;">登 录</button>
+            </form>
+            <a href="/dashboard.html" class="btn btn-secondary btn-lg" style="display:block;text-align:center;text-decoration:none;margin-top:0.75rem;">
+                以访客身份浏览（只读）
+            </a>
+            <p class="form-hint" style="text-align:center;margin-top:0.75rem;">
+                预置账号：admin/admin（管理员）、user1/user1（授权用户，授权码 test12）。访客可浏览全部数据，但不可修改。
+            </p>
+
+            <div class="login-footer">
+                还没有账号？<a href="/register.html">立即注册</a> · <a href="/about.html">关于系统</a> · <a href="/help.html">帮助</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="login-banner">
+        <div class="login-banner-imgs">
+            <img src="/assets/pipe.jpg" alt="">
+            <img src="/assets/station.jpg" alt="">
+            <img src="/assets/tank.jpg" alt="">
+            <img src="/assets/companay2.jpg" alt="">
+            <img src="/assets/tank3.jpg" alt="">
+            <img src="/assets/tank2.png" alt="">
+        </div>
+        <span class="login-banner-text">国家石油天然气管网集团有限公司科学技术研究总院</span>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script>
+        fetch('/api/init_db').catch(() => {});
+
+        // Particles
+        const particleContainer = document.getElementById('particles');
+        for (let i = 0; i < 30; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = Math.random() * 100 + '%';
+            p.style.animationDuration = (8 + Math.random() * 12) + 's';
+            p.style.animationDelay = Math.random() * 10 + 's';
+            p.style.width = p.style.height = (1 + Math.random() * 2) + 'px';
+            particleContainer.appendChild(p);
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            const errEl = document.getElementById('loginError');
+            errEl.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = '登录中...';
+
+            try {
+                const username = document.getElementById('username').value.trim();
+                const password = document.getElementById('password').value;
+                if (!username || !password) {
+                    errEl.textContent = '请输入用户名和密码';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                await Auth.login(username, password);
+                window.location.href = PAGES.DASHBOARD;
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '登 录';
+            }
+        }
+    </script>
+</body>
+</html>

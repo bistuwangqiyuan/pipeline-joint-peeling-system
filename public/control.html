@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>试验控制 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>🎛 试验控制面板</h1>
+                <div class="header-actions">
+                    <span id="statusLight" class="status-light idle"></span>
+                    <span id="statusText" class="badge badge-pending">空闲</span>
+                </div>
+            </div>
+            <div class="page-body">
+                <div id="readonlyNotice" class="alert alert-warning mb-2" style="display:none;">
+                    当前为只读身份，无法控制试验。请<a href="/index.html">登录授权账号</a>或在个人中心提交授权码。
+                </div>
+                <div class="grid grid-2" style="gap:1rem;align-items:start;">
+                    <!-- 参数配置区 -->
+                    <div class="card">
+                        <div class="card-header"><h3>① 试验参数配置</h3></div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <label class="form-label">所属项目 *</label>
+                                <select id="projectSelect" class="form-control"></select>
+                            </div>
+                            <div class="grid grid-2" style="gap:0.75rem;">
+                                <div class="form-group"><label class="form-label">试样编号 *</label><input id="sampleNo" class="form-control" placeholder="如 P1016R-02F"></div>
+                                <div class="form-group"><label class="form-label">操作员</label><input id="operator" class="form-control"></div>
+                                <div class="form-group"><label class="form-label">管径规格</label><select id="pipeSpec" class="form-control"></select></div>
+                                <div class="form-group"><label class="form-label">补口位置</label><input id="jointPosition" class="form-control" placeholder="如 K0+120"></div>
+                            </div>
+                            <div class="section-divider">剥离参数</div>
+                            <div class="grid grid-2" style="gap:0.75rem;">
+                                <div class="form-group"><label class="form-label">剥离速度 (mm/min, 1–100)</label><input id="peelSpeed" type="number" class="form-control" value="10" min="1" max="100"></div>
+                                <div class="form-group"><label class="form-label">最大行程 (mm)</label><input id="maxTravel" type="number" class="form-control" value="2800"></div>
+                                <div class="form-group"><label class="form-label">采样频率 (Hz)</label><input id="sampleRate" type="number" class="form-control" value="10"></div>
+                                <div class="form-group"><label class="form-label">最大允许力 (N)</label><input id="maxForce" type="number" class="form-control" value="1000"></div>
+                                <div class="form-group"><label class="form-label">合格阈值 (N)</label><input id="passThreshold" type="number" class="form-control" value="70"></div>
+                                <div class="form-group"><label class="form-label">条带数量</label><input id="stripCount" type="number" class="form-control" value="30"></div>
+                                <div class="form-group"><label class="form-label">环境温度 (°C)</label><input id="ambientTemp" type="number" class="form-control" value="23"></div>
+                                <div class="form-group"><label class="form-label">相对湿度 (%)</label><input id="humidity" type="number" class="form-control" value="55"></div>
+                            </div>
+                            <div class="form-group"><label class="form-label">备注</label><textarea id="notes" class="form-control" rows="2"></textarea></div>
+                            <button class="btn btn-primary" id="createTestBtn" style="width:100%">创建试验</button>
+                            <div class="section-divider">待执行试验</div>
+                            <div id="pendingList" class="pick-list" style="max-height:180px;overflow:auto;"></div>
+                        </div>
+                    </div>
+
+                    <!-- 执行反馈区 -->
+                    <div class="card">
+                        <div class="card-header"><h3>② 试验执行与反馈</h3></div>
+                        <div class="card-body">
+                            <div class="exec-target mb-2">
+                                <div class="status-item"><span>当前试样:</span><span class="value" id="execSample">未选择</span></div>
+                                <div class="status-item"><span>状态:</span><span class="value" id="execStatus">-</span></div>
+                            </div>
+                            <div class="grid grid-3 mb-2">
+                                <div class="stat-card accent-cyan"><div class="stat-label">当前位移</div><div class="stat-value" id="execPos">0<span class="stat-unit"> mm</span></div></div>
+                                <div class="stat-card accent-blue"><div class="stat-label">平均力</div><div class="stat-value" id="execAvg">0<span class="stat-unit"> N</span></div></div>
+                                <div class="stat-card accent-warning"><div class="stat-label">峰值力</div><div class="stat-value" id="execMax">0<span class="stat-unit"> N</span></div></div>
+                            </div>
+                            <div class="overall-progress" style="padding:0 0 1rem;">
+                                <div class="progress-label"><span class="label">剥离进度</span><span class="value" id="execProgress">0%</span></div>
+                                <div class="progress-bar"><div class="progress-fill" id="execProgressBar" style="width:0%"></div></div>
+                            </div>
+                            <div class="chart-container" id="miniChart" style="height:200px;"></div>
+                            <div class="control-buttons mt-2">
+                                <button class="btn btn-success" id="btnStart" disabled>▶ 启动</button>
+                                <button class="btn btn-warning" id="btnPause" disabled>⏸ 暂停</button>
+                                <button class="btn btn-primary" id="btnResume" disabled>⏵ 恢复</button>
+                                <button class="btn btn-secondary" id="btnStop" disabled>⏹ 停止</button>
+                                <button class="btn emergency-btn" id="btnEmergency" disabled>急停 (空格)</button>
+                            </div>
+                            <p class="text-dim" style="font-size:0.75rem;margin-top:0.5rem;">提示：按空格键可触发急停，立即切断伺服动力。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/charts.js"></script>
+    <script>
+        Nav.init();
+        let currentTest = null, pollTimer = null, canWrite = Auth.canWrite();
+
+        if (!canWrite) {
+            document.getElementById('readonlyNotice').style.display = 'block';
+        }
+        document.getElementById('pipeSpec').innerHTML = PIPE_SPECS.map(s => `<option>${s}</option>`).join('');
+        Charts.realtimeForceChart('miniChart', 30);
+
+        async function loadProjects() {
+            try {
+                const res = await API.get('/projects?per_page=100');
+                const sel = document.getElementById('projectSelect');
+                sel.innerHTML = (res.projects || []).map(p => `<option value="${p.id}">${Utils.escapeHtml(p.name)}</option>`).join('')
+                    || '<option value="">请先创建项目</option>';
+            } catch (e) { Utils.showToast('项目加载失败', 'error'); }
+        }
+
+        async function loadPending() {
+            try {
+                const res = await API.get('/tests?per_page=30');
+                const list = document.getElementById('pendingList');
+                const items = (res.tests || []).filter(t => ['pending','paused','running'].includes(t.status));
+                if (!items.length) { list.innerHTML = '<div class="empty-hint">暂无待执行试验</div>'; return; }
+                list.innerHTML = items.map(t => `<div class="pick-item" onclick="selectTest(${t.id})">
+                    <div><strong>${Utils.escapeHtml(t.sample_no)}</strong> <span class="text-dim">${Utils.escapeHtml(t.project_name||'')}</span></div>
+                    ${Utils.statusBadge(t.status)}</div>`).join('');
+            } catch (e) {}
+        }
+
+        document.getElementById('createTestBtn').addEventListener('click', async () => {
+            if (!Auth.requireWrite()) return;
+            const body = {
+                project_id: document.getElementById('projectSelect').value,
+                sample_no: document.getElementById('sampleNo').value.trim(),
+                operator: document.getElementById('operator').value.trim(),
+                pipe_spec: document.getElementById('pipeSpec').value,
+                joint_position: document.getElementById('jointPosition').value.trim(),
+                peel_speed: parseFloat(document.getElementById('peelSpeed').value),
+                max_travel: parseFloat(document.getElementById('maxTravel').value),
+                sample_rate: parseFloat(document.getElementById('sampleRate').value),
+                max_force: parseFloat(document.getElementById('maxForce').value),
+                pass_threshold: parseFloat(document.getElementById('passThreshold').value),
+                strip_count: parseInt(document.getElementById('stripCount').value),
+                ambient_temp: parseFloat(document.getElementById('ambientTemp').value),
+                humidity: parseFloat(document.getElementById('humidity').value),
+                notes: document.getElementById('notes').value.trim(),
+            };
+            if (!body.project_id) { Utils.showToast('请先选择项目', 'warning'); return; }
+            if (!body.sample_no) { Utils.showToast('请输入试样编号', 'warning'); return; }
+            if (body.peel_speed < 1 || body.peel_speed > 100) { Utils.showToast('剥离速度需在 1–100 mm/min', 'warning'); return; }
+            try {
+                const res = await API.post('/tests', body);
+                Utils.showToast('试验已创建', 'success');
+                selectTest(res.test.id, res.test);
+                loadPending();
+            } catch (e) { Utils.showToast('创建失败: ' + e.message, 'error'); }
+        });
+
+        async function selectTest(id, test) {
+            try {
+                if (!test) { const res = await API.get(`/tests?id=${id}`); test = res.test; }
+                currentTest = test;
+                document.getElementById('execSample').textContent = test.sample_no;
+                updateButtons(test.status);
+                startPolling();
+            } catch (e) { Utils.showToast('加载失败', 'error'); }
+        }
+
+        function updateButtons(status) {
+            const set = (id, on) => { document.getElementById(id).disabled = !(on && canWrite && currentTest); };
+            document.getElementById('execStatus').innerHTML = currentTest ? Utils.statusBadge(status) : '-';
+            const light = document.getElementById('statusLight'), txt = document.getElementById('statusText');
+            const map = { running:['running','运行中'], paused:['paused','已暂停'], completed:['done','已完成'],
+                          aborted:['error','已中止'], pending:['idle','待执行'] };
+            const [cls, label] = map[status] || ['idle','空闲'];
+            light.className = 'status-light ' + cls;
+            txt.className = 'badge badge-' + (status === 'pending' ? 'pending' : status);
+            txt.textContent = label;
+            set('btnStart', ['pending'].includes(status));
+            set('btnPause', status === 'running');
+            set('btnResume', status === 'paused');
+            set('btnStop', ['running','paused'].includes(status));
+            set('btnEmergency', ['running','paused'].includes(status));
+        }
+
+        async function op(action) {
+            if (!currentTest || !Auth.requireWrite()) return;
+            try {
+                const res = await API.post('/test_ops', { test_id: currentTest.id, action });
+                Utils.showToast(res.message, action === 'emergency' ? 'error' : 'success');
+                currentTest.status = res.status;
+                updateButtons(res.status);
+                if (['running','paused'].includes(res.status)) startPolling();
+            } catch (e) { Utils.showToast(e.message, 'error'); }
+        }
+        document.getElementById('btnStart').onclick = () => op('start');
+        document.getElementById('btnPause').onclick = () => op('pause');
+        document.getElementById('btnResume').onclick = () => op('resume');
+        document.getElementById('btnStop').onclick = () => op('stop');
+        document.getElementById('btnEmergency').onclick = () => op('emergency');
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && currentTest && ['running','paused'].includes(currentTest.status)) {
+                e.preventDefault(); op('emergency');
+            }
+        });
+
+        function startPolling() {
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(pollOnce, CONFIG.POLLING_INTERVAL);
+            pollOnce();
+        }
+
+        async function pollOnce() {
+            if (!currentTest) return;
+            try {
+                const data = await API.get(`/realtime_poll?test_id=${currentTest.id}`);
+                const s = data.stats || {};
+                document.getElementById('execPos').innerHTML = `${Utils.formatNumber(data.position_mm,0)}<span class="stat-unit"> mm</span>`;
+                document.getElementById('execAvg').innerHTML = `${Utils.formatNumber(s.avg_force,1)}<span class="stat-unit"> N</span>`;
+                document.getElementById('execMax').innerHTML = `${Utils.formatNumber(s.max_force,1)}<span class="stat-unit"> N</span>`;
+                document.getElementById('execProgress').textContent = `${Utils.formatNumber(data.progress,1)}%`;
+                document.getElementById('execProgressBar').style.width = `${data.progress}%`;
+                if (data.series) {
+                    const n = s.strip_count || 30, series = [];
+                    for (let i = 1; i <= n; i++) series.push({ data: data.series[i] || [] });
+                    Charts.update('miniChart', { series: series.map((s2,i)=>({ ...s2, name:`条带${i+1}`, type:'line', smooth:true, symbol:'none', sampling:'lttb', lineStyle:{width:1.2} })) });
+                }
+                if (currentTest.status !== data.test.status) { currentTest.status = data.test.status; updateButtons(data.test.status); }
+                if (!data.is_running && !data.is_paused) { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+            } catch (e) {}
+        }
+
+        loadProjects();
+        loadPending();
+    </script>
+</body>
+</html>

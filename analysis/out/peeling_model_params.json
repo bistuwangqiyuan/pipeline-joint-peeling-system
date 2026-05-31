@@ -1,0 +1,11 @@
+{
+  "sample_id": "P1016R-02F",
+  "plateau_mean": 90.27,
+  "plateau_sd": 11.278,
+  "defect_mean": 25.352,
+  "defect_sd": 9.613,
+  "defect_fraction": 0.2196,
+  "force_cap_n": 1000.0,
+  "n_strips_ref": 82,
+  "n_positions_ref": 2787
+}

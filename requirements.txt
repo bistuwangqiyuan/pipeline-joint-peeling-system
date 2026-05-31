@@ -1,0 +1,9 @@
+# 运行时依赖 (Vercel Serverless / 本地 dev_server 均使用)
+# 说明: 实时模拟器为纯 Python，数据集复现结果已预计算为 JSON，
+#       因此运行时无需 numpy/scipy/matplotlib (见 requirements-dev.txt)。
+flask==3.1.0
+psycopg2-binary==2.9.10
+PyJWT==2.10.1
+python-dotenv==1.0.1
+bcrypt==4.2.1
+python-docx==1.1.2

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备监控 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>🔌 设备监控</h1>
+                <div class="header-actions">
+                    <span id="commInfo" class="text-dim text-mono"></span>
+                    <button class="btn btn-sm btn-ghost" id="scanBtn">扫描设备</button>
+                </div>
+            </div>
+            <div class="page-body">
+                <div id="deviceCards" class="grid grid-2 mb-2"></div>
+                <div class="grid" style="grid-template-columns:1fr 1fr;gap:1rem;align-items:start;">
+                    <div class="card">
+                        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+                            <h3>寄存器详情</h3>
+                            <select id="devSelect" class="form-control" style="max-width:180px;"></select>
+                        </div>
+                        <div class="card-body" style="overflow:auto;">
+                            <table class="data-table" id="regTable"></table>
+                            <div class="frame-box mt-2" id="frameBox"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3>RS-485 通信报文 (Modbus RTU)</h3></div>
+                        <div class="card-body"><div id="commLog" class="comm-log"></div></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+        Nav.init();
+        let selectedDev = 1, devTimer = null, logTimer = null;
+
+        async function loadStatus() {
+            try {
+                const d = await API.get('/devices?action=status');
+                const c = d.comm;
+                document.getElementById('commInfo').textContent = `${c.interface} · ${c.protocol} · ${c.port} @ ${c.baud} ${c.data_bits}${c.parity[0]}${c.stop_bits}`;
+                document.getElementById('deviceCards').innerHTML = d.devices.map(dev => {
+                    const key = dev.registers.slice(0, 4).map(r => `<div class="kv"><span>${r.name}</span><b>${r.display} ${r.unit}</b></div>`).join('');
+                    return `<div class="info-card ${dev.online?'online':'offline'}">
+                        <div class="info-card-header">
+                            <span class="info-card-title"><span class="status-light ${dev.online?'running':'error'}" style="display:inline-block;margin-right:6px;"></span>${dev.name}</span>
+                            <span class="badge badge-running">站号 ${String(dev.slave_addr).padStart(2,'0')} · ${dev.fc}</span>
+                        </div>
+                        <div class="info-card-body">
+                            <p class="text-dim" style="font-size:0.75rem;margin-bottom:0.5rem;">${dev.desc}</p>
+                            ${key}
+                            <div class="kv"><span>通信延迟</span><b>${dev.latency} ms</b></div>
+                        </div></div>`;
+                }).join('');
+                const sel = document.getElementById('devSelect');
+                if (!sel.options.length) sel.innerHTML = d.devices.map(dev => `<option value="${dev.id}">${dev.name}</option>`).join('');
+            } catch (e) {}
+        }
+
+        async function loadRegisters() {
+            try {
+                const d = await API.get(`/devices?action=registers&device_id=${selectedDev}`);
+                let rows = '<tr><th>地址</th><th>名称</th><th>值</th><th>读写</th><th>说明</th></tr>';
+                d.registers.forEach(r => { rows += `<tr><td class="text-mono">${r.addr}</td><td>${r.name}</td><td class="text-mono" style="color:var(--accent-cyan)">${r.display} ${r.unit}</td><td>${r.rw}</td><td class="text-dim">${r.info}</td></tr>`; });
+                document.getElementById('regTable').innerHTML = rows;
+                document.getElementById('frameBox').innerHTML = `<div class="frame-line"><span class="frame-tag tx">TX</span> <span class="text-mono">${d.frame.tx}</span></div><div class="frame-line"><span class="frame-tag rx">RX</span> <span class="text-mono">${d.frame.rx}</span></div>`;
+            } catch (e) {}
+        }
+
+        async function loadCommLog() {
+            try {
+                const d = await API.get('/devices?action=comm_log&count=12');
+                document.getElementById('commLog').innerHTML = d.entries.slice().reverse().map(e => `
+                    <div class="comm-entry">
+                        <div class="comm-meta"><span class="comm-time">${e.time}</span><span class="badge badge-running">${e.fc}</span><span>${e.device}</span></div>
+                        <div class="comm-frame"><span class="frame-tag tx">TX</span> ${e.tx}</div>
+                        <div class="comm-frame"><span class="frame-tag rx">RX</span> ${e.rx}</div>
+                        <div class="comm-decoded text-dim">${e.decoded} · ${e.latency}ms</div>
+                    </div>`).join('');
+            } catch (e) {}
+        }
+
+        document.getElementById('devSelect').addEventListener('change', e => { selectedDev = e.target.value; loadRegisters(); });
+        document.getElementById('scanBtn').addEventListener('click', async () => {
+            try { const d = await API.post('/devices', { action: 'scan_devices' }); Utils.showToast(d.message, 'success'); }
+            catch (e) { Utils.showToast(e.message, 'error'); }
+        });
+
+        loadStatus(); loadRegisters(); loadCommLog();
+        devTimer = setInterval(() => { loadStatus(); loadRegisters(); }, 1500);
+        logTimer = setInterval(loadCommLog, 1500);
+    </script>
+</body>
+</html>

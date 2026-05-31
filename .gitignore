@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.env
+.vercel
+node_modules/
+.cursor/
+
+# 本地 SQLite 演示库 / 测试库
+*.db
+.peeling_dev.db
+tests/.test_*.db
+
+# 临时与日志
+/tmp/
+*.log
+devserver.out.log
+devserver.err.log
+
+# 可复现图表 PNG（由 analysis/ 重新生成；提交副本在 public/assets/figures 与 paper/figures）
+# 注意：analysis/out/web/*.json 与统计 JSON 为运行时/对账所需，保留提交
+analysis/out/figures/

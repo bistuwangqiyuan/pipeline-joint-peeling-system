@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>关于系统 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>ℹ 关于系统</h1>
+            </div>
+            <div class="page-body">
+                <div class="card mb-2">
+                    <div class="card-body" style="text-align:center;padding:2rem;">
+                        <img src="/assets/logo.png" alt="国家管网" style="height:56px;margin-bottom:1rem;">
+                        <h2 style="margin-bottom:0.4rem;">管道补口自动剥离系统</h2>
+                        <p class="text-dim">Pipeline Joint-Coating Automatic Peeling Control System · V2.0</p>
+                        <p class="text-dim" style="margin-top:0.6rem;">国家石油天然气管网集团有限公司科学技术研究总院</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="card">
+                        <div class="card-header"><h3>系统简介</h3></div>
+                        <div class="card-body">
+                            <p style="line-height:1.8;">本系统面向油气管道补口防腐层的自动剥离力检测，采用单杆伺服电动缸驱动、S 型拉压力传感器（量程 0–1000 N）与直线位置传感器，按毫米级位移推进，实时采集各 20mm 条带的剥离力-位移曲线，自动判定粘接质量并生成结构化报告。系统基于 B/S 三层架构，前端工业大屏可视化，后端 Serverless 部署，支持 PostgreSQL 与 SQLite 双引擎。</p>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3>核心技术指标</h3></div>
+                        <div class="card-body">
+                            <div class="kv"><span>力传感器量程</span><b>0 – 1000 N（S 型）</b></div>
+                            <div class="kv"><span>剥离速度范围</span><b>1 – 100 mm/min</b></div>
+                            <div class="kv"><span>条带宽度 / 并行</span><b>20 mm · 最多 30 条</b></div>
+                            <div class="kv"><span>位置步进</span><b>1 mm</b></div>
+                            <div class="kv"><span>合格判定阈值</span><b>≥ 70 N（可配置）</b></div>
+                            <div class="kv"><span>实时刷新</span><b>200 ms 轮询</b></div>
+                            <div class="kv"><span>通信方式</span><b>Modbus RTU / RS-485</b></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <div class="card-header"><h3>功能模块</h3></div>
+                    <div class="card-body">
+                        <div class="grid grid-3">
+                            <div class="info-card"><h4>实时监控大屏</h4><p class="text-dim">KPI、力-位移滚动曲线、条带对比、报警</p></div>
+                            <div class="info-card"><h4>试验控制</h4><p class="text-dim">参数配置、状态机、空格急停</p></div>
+                            <div class="info-card"><h4>设备监控</h4><p class="text-dim">伺服缸/传感器/急停回路寄存器</p></div>
+                            <div class="info-card"><h4>项目管理</h4><p class="text-dim">项目 CRUD 与统计汇总</p></div>
+                            <div class="info-card"><h4>数据分析</h4><p class="text-dim">趋势/对比/直方图与论文数据集复现</p></div>
+                            <div class="info-card"><h4>试验报告</h4><p class="text-dim">结构化报告、Word/CSV、批量 ZIP</p></div>
+                            <div class="info-card"><h4>用户与权限</h4><p class="text-dim">访客只读、授权用户可写、管理员全权</p></div>
+                            <div class="info-card"><h4>系统设置与审计</h4><p class="text-dim">参数分组与操作审计日志</p></div>
+                            <div class="info-card"><h4>数据复现</h4><p class="text-dim">Python 程序复现论文表 5-1~5-4 与图 5-6/5-7/5-8</p></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <div class="card-header"><h3>技术栈</h3></div>
+                    <div class="card-body">
+                        <p style="line-height:1.9;">
+                            <span class="badge badge-info">Python 3.11+</span>
+                            <span class="badge badge-info">Flask Serverless</span>
+                            <span class="badge badge-info">PostgreSQL / SQLite</span>
+                            <span class="badge badge-info">JWT 鉴权</span>
+                            <span class="badge badge-info">HTML5 / CSS3</span>
+                            <span class="badge badge-info">ECharts</span>
+                            <span class="badge badge-info">NumPy / SciPy</span>
+                            <span class="badge badge-info">Matplotlib</span>
+                            <span class="badge badge-info">python-docx</span>
+                        </p>
+                    </div>
+                </div>
+
+                <p class="text-dim" style="text-align:center;margin-top:1.5rem;font-size:0.78rem;">
+                    © 2026 国家石油天然气管网集团有限公司科学技术研究总院 · 版权所有
+                </p>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>Nav.init();</script>
+</body>
+</html>

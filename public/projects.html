@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目管理 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>📁 项目管理</h1>
+                <div class="header-actions"><button class="btn btn-primary" id="newProjectBtn">+ 新建项目</button></div>
+            </div>
+            <div class="page-body">
+                <!-- 列表视图 -->
+                <section id="listView">
+                    <div class="card mb-2"><div class="card-body" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
+                        <input id="searchInput" class="form-control" style="max-width:260px;" placeholder="搜索名称 / 地点 / 责任人">
+                        <select id="statusFilter" class="form-control" style="max-width:160px;">
+                            <option value="">全部状态</option><option value="created">已创建</option>
+                            <option value="in_progress">进行中</option><option value="completed">已完成</option>
+                        </select>
+                        <select id="sortSelect" class="form-control" style="max-width:160px;">
+                            <option value="created_at">按创建时间</option><option value="name">按名称</option>
+                        </select>
+                    </div></div>
+                    <div id="projectGrid" class="grid grid-3"></div>
+                    <div id="emptyState" class="empty-block" style="display:none;">暂无项目，点击右上角新建。</div>
+                </section>
+
+                <!-- 详情视图 -->
+                <section id="detailView" style="display:none;">
+                    <button class="btn btn-sm btn-ghost mb-2" id="backBtn">← 返回列表</button>
+                    <div class="grid grid-4 mb-2" id="detailStats"></div>
+                    <div class="card mb-2"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+                        <h3 id="detailName"></h3>
+                        <div><button class="btn btn-sm btn-ghost" id="editProjectBtn">编辑</button>
+                        <button class="btn btn-sm btn-danger" id="deleteProjectBtn">删除</button></div>
+                    </div><div class="card-body" id="detailMeta"></div></div>
+                    <div class="card"><div class="card-header"><h3>关联试验</h3></div>
+                        <div class="card-body" style="overflow:auto;"><table class="data-table" id="detailTests"></table></div></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal" id="projectModal">
+        <div class="modal-content">
+            <div class="modal-header"><h3 id="modalTitle">新建项目</h3><button class="modal-close" onclick="Utils.hideModal('projectModal')">×</button></div>
+            <div class="modal-body">
+                <input type="hidden" id="projectId">
+                <div class="form-group"><label class="form-label">项目名称 *</label><input id="pName" class="form-control"></div>
+                <div class="form-group"><label class="form-label">项目描述</label><textarea id="pDesc" class="form-control" rows="2"></textarea></div>
+                <div class="grid grid-2" style="gap:0.75rem;">
+                    <div class="form-group"><label class="form-label">管径规格</label><select id="pSpec" class="form-control"></select></div>
+                    <div class="form-group"><label class="form-label">试样类型</label><select id="pType" class="form-control"><option value="pipe">管道补口</option><option value="board">板型试样</option></select></div>
+                    <div class="form-group"><label class="form-label">责任人</label><input id="pResp" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">地点</label><input id="pLoc" class="form-control"></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-ghost" onclick="Utils.hideModal('projectModal')">取消</button><button class="btn btn-primary" id="saveProjectBtn">保存</button></div>
+        </div>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+        Nav.init();
+        document.getElementById('pSpec').innerHTML = PIPE_SPECS.map(s => `<option>${s}</option>`).join('');
+        let currentDetailId = null;
+
+        const reload = Utils.debounce(loadProjects, 300);
+        document.getElementById('searchInput').addEventListener('input', reload);
+        document.getElementById('statusFilter').addEventListener('change', loadProjects);
+        document.getElementById('sortSelect').addEventListener('change', loadProjects);
+
+        async function loadProjects() {
+            const q = new URLSearchParams({
+                search: document.getElementById('searchInput').value,
+                status: document.getElementById('statusFilter').value,
+                sort: document.getElementById('sortSelect').value,
+                per_page: 60,
+            });
+            try {
+                const res = await API.get('/projects?' + q.toString());
+                const grid = document.getElementById('projectGrid');
+                if (!res.projects || !res.projects.length) {
+                    grid.innerHTML = ''; document.getElementById('emptyState').style.display = 'block'; return;
+                }
+                document.getElementById('emptyState').style.display = 'none';
+                grid.innerHTML = res.projects.map(p => `
+                    <div class="info-card glow-hover" onclick="showDetail(${p.id})">
+                        <div class="info-card-header"><span class="info-card-title">${Utils.escapeHtml(p.name)}</span>${Utils.statusBadge(p.status)}</div>
+                        <div class="info-card-body">
+                            <div class="kv"><span>管径规格</span><b>${Utils.escapeHtml(p.pipe_spec||'-')}</b></div>
+                            <div class="kv"><span>责任人</span><b>${Utils.escapeHtml(p.responsible||'-')}</b></div>
+                            <div class="kv"><span>试验数</span><b>${p.test_count||0}</b></div>
+                            <div class="kv"><span>创建时间</span><b>${Utils.formatDateShort(p.created_at)}</b></div>
+                        </div>
+                    </div>`).join('');
+            } catch (e) { Utils.showToast('加载失败: ' + e.message, 'error'); }
+        }
+
+        async function showDetail(id) {
+            currentDetailId = id;
+            try {
+                const res = await API.get(`/projects?id=${id}`);
+                const p = res.project, s = res.stats || {};
+                document.getElementById('listView').style.display = 'none';
+                document.getElementById('detailView').style.display = '';
+                document.getElementById('detailName').textContent = p.name;
+                document.getElementById('detailStats').innerHTML = `
+                    <div class="stat-card accent-cyan"><div class="stat-label">试验数</div><div class="stat-value">${s.test_count||0}</div></div>
+                    <div class="stat-card accent-success"><div class="stat-label">已完成</div><div class="stat-value">${s.completed||0}</div></div>
+                    <div class="stat-card accent-blue"><div class="stat-label">平均剥离力</div><div class="stat-value">${Utils.formatNumber(s.avg_force,1)}<span class="stat-unit"> N</span></div></div>
+                    <div class="stat-card accent-warning"><div class="stat-label">峰值力</div><div class="stat-value">${Utils.formatNumber(s.max_force,1)}<span class="stat-unit"> N</span></div></div>`;
+                document.getElementById('detailMeta').innerHTML = `
+                    <div class="kv"><span>描述</span><b>${Utils.escapeHtml(p.description||'-')}</b></div>
+                    <div class="kv"><span>管径规格</span><b>${Utils.escapeHtml(p.pipe_spec||'-')}</b></div>
+                    <div class="kv"><span>试样类型</span><b>${p.sample_type==='pipe'?'管道补口':'板型试样'}</b></div>
+                    <div class="kv"><span>责任人</span><b>${Utils.escapeHtml(p.responsible||'-')}</b></div>
+                    <div class="kv"><span>地点</span><b>${Utils.escapeHtml(p.location||'-')}</b></div>`;
+                const tests = res.tests || [];
+                document.getElementById('detailTests').innerHTML = '<tr><th>试样编号</th><th>规格</th><th>速度(mm/min)</th><th>状态</th><th>创建时间</th></tr>' +
+                    (tests.length ? tests.map(t => `<tr><td>${Utils.escapeHtml(t.sample_no)}</td><td>${Utils.escapeHtml(t.pipe_spec||'-')}</td><td>${t.peel_speed}</td><td>${Utils.statusBadge(t.status)}</td><td>${Utils.formatDateShort(t.created_at)}</td></tr>`).join('')
+                    : '<tr><td colspan="5" class="text-dim" style="text-align:center;">暂无试验</td></tr>');
+                window.scrollTo(0,0);
+            } catch (e) { Utils.showToast('加载失败', 'error'); }
+        }
+
+        document.getElementById('backBtn').onclick = () => {
+            document.getElementById('detailView').style.display = 'none';
+            document.getElementById('listView').style.display = '';
+        };
+
+        document.getElementById('newProjectBtn').onclick = () => {
+            if (!Auth.requireWrite()) return;
+            document.getElementById('modalTitle').textContent = '新建项目';
+            ['projectId','pName','pDesc','pResp','pLoc'].forEach(id => document.getElementById(id).value = '');
+            Utils.showModal('projectModal');
+        };
+
+        document.getElementById('editProjectBtn').onclick = async () => {
+            if (!Auth.requireWrite()) return;
+            const res = await API.get(`/projects?id=${currentDetailId}`); const p = res.project;
+            document.getElementById('modalTitle').textContent = '编辑项目';
+            document.getElementById('projectId').value = p.id;
+            document.getElementById('pName').value = p.name;
+            document.getElementById('pDesc').value = p.description || '';
+            document.getElementById('pSpec').value = p.pipe_spec || 'Φ1016';
+            document.getElementById('pType').value = p.sample_type || 'pipe';
+            document.getElementById('pResp').value = p.responsible || '';
+            document.getElementById('pLoc').value = p.location || '';
+            Utils.showModal('projectModal');
+        };
+
+        document.getElementById('saveProjectBtn').onclick = async () => {
+            if (!Auth.requireWrite()) return;
+            const id = document.getElementById('projectId').value;
+            const body = {
+                name: document.getElementById('pName').value.trim(),
+                description: document.getElementById('pDesc').value.trim(),
+                pipe_spec: document.getElementById('pSpec').value,
+                sample_type: document.getElementById('pType').value,
+                responsible: document.getElementById('pResp').value.trim(),
+                location: document.getElementById('pLoc').value.trim(),
+            };
+            if (!body.name) { Utils.showToast('请输入项目名称', 'warning'); return; }
+            try {
+                if (id) { await API.put(`/projects?id=${id}`, body); Utils.showToast('已更新', 'success'); }
+                else { await API.post('/projects', body); Utils.showToast('已创建', 'success'); }
+                Utils.hideModal('projectModal');
+                if (id && currentDetailId) showDetail(currentDetailId); else loadProjects();
+            } catch (e) { Utils.showToast('保存失败: ' + e.message, 'error'); }
+        };
+
+        document.getElementById('deleteProjectBtn').onclick = async () => {
+            if (!Auth.requireWrite()) return;
+            if (!Utils.confirm('确定删除该项目及其所有试验数据？')) return;
+            try { await API.delete(`/projects?id=${currentDetailId}`); Utils.showToast('已删除', 'success');
+                document.getElementById('backBtn').click(); loadProjects(); }
+            catch (e) { Utils.showToast('删除失败: ' + e.message, 'error'); }
+        };
+
+        loadProjects();
+    </script>
+</body>
+</html>

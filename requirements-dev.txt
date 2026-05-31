@@ -1,0 +1,7 @@
+# 离线/开发依赖：可复现数据分析、图表与示意图生成、本地测试
+# 安装：pip install -r requirements.txt -r requirements-dev.txt
+-r requirements.txt
+
+numpy==2.2.1
+scipy==1.15.0
+matplotlib==3.10.0

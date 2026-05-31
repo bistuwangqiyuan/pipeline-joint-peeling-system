@@ -1,0 +1,31 @@
+{
+  "pass_threshold_n": 70.0,
+  "computed": {
+    "board_samples": 674,
+    "board_P300": 594,
+    "board_P600": 80,
+    "pipe_samples": 5,
+    "pipe_1016": 2,
+    "pipe_1219": 3,
+    "total_strips": 10266,
+    "total_points": 4616409,
+    "mean_force_n": 59.81,
+    "mean_peak_force_n": 87.49,
+    "representative_sample": "P1016R-02F",
+    "representative_pass_rate_pct": 70.9,
+    "dataset_pass_rate_pct": 47.8
+  },
+  "paper_reference": {
+    "board_samples": 674,
+    "board_P300": 594,
+    "board_P600": 80,
+    "pipe_samples": 5,
+    "total_strips": 9893,
+    "total_points_approx": 3550000.0,
+    "mean_force_n": 60.83,
+    "mean_peak_force_n": 98.49,
+    "representative_pass_rate_pct": 70.9,
+    "dataset_pass_rate_pct": 47.5,
+    "representative_sample": "P1016R-02F"
+  }
+}

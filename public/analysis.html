@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据分析 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>📈 数据分析</h1>
+                <div class="header-actions">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="test">试验数据分析</button>
+                        <button class="tab-btn" data-tab="repro">数据集复现 (论文)</button>
+                    </div>
+                </div>
+            </div>
+            <div class="page-body">
+                <!-- 试验分析 -->
+                <section id="tab-test">
+                    <div class="grid grid-4 mb-2" id="overviewCards"></div>
+                    <div class="card mb-2">
+                        <div class="card-body" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;">
+                            <label class="form-label" style="margin:0;">选择试验：</label>
+                            <select id="testSelect" class="form-control" style="max-width:360px;"></select>
+                            <button class="btn btn-sm btn-ghost" id="exportCsvBtn">导出CSV</button>
+                            <span id="testThreshold" class="text-dim"></span>
+                        </div>
+                    </div>
+                    <div class="grid grid-2 mb-2">
+                        <div class="dashboard-chart-card"><div class="card-title">剥离力-位移曲线 (各条带)</div><div class="chart-container" id="curveChart" style="height:320px;"></div></div>
+                        <div class="dashboard-chart-card"><div class="card-title">剥离力幅值分布</div><div class="chart-container" id="histChart" style="height:320px;"></div></div>
+                    </div>
+                    <div class="grid grid-2 mb-2">
+                        <div class="dashboard-chart-card"><div class="card-title">各条带平均力对比</div><div class="chart-container" id="stripBarChart" style="height:300px;"></div></div>
+                        <div class="dashboard-chart-card"><div class="card-title">合格率</div><div class="chart-container" id="passPie" style="height:300px;"></div></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3>各条带统计</h3></div>
+                        <div class="card-body" style="overflow:auto;"><table class="data-table" id="stripTable"></table></div>
+                    </div>
+                </section>
+
+                <!-- 数据集复现 -->
+                <section id="tab-repro" style="display:none;">
+                    <div class="alert alert-info mb-2">下列全部数值与图表均由 Python 程序 (<code>analysis/</code> 包) 直接从原始 CSV 数据集计算复现，可与论文表5-1~5-4、图5-6/5-7/5-8 对账。</div>
+                    <div id="reproLoading" class="loading-block"><div class="loading-spinner"></div> 正在加载复现数据...</div>
+                    <div id="reproContent" style="display:none;">
+                        <div class="card mb-2">
+                            <div class="card-header"><h3>表5-4 数据集统计 (实算 vs 论文)</h3></div>
+                            <div class="card-body" style="overflow:auto;"><table class="data-table" id="statsTable"></table></div>
+                        </div>
+                        <div class="grid grid-2 mb-2">
+                            <div class="dashboard-chart-card"><div class="card-title">图5-6 实测拉力-位移曲线 (P1016R-02F)</div><div class="chart-container" id="reproCurve" style="height:300px;"></div></div>
+                            <div class="dashboard-chart-card"><div class="card-title">图5-8 剥离力幅值分布直方图 (双峰)</div><div class="chart-container" id="reproHist" style="height:300px;"></div></div>
+                        </div>
+                        <div class="dashboard-chart-card mb-2"><div class="card-title">图5-7 剥离力空间分布热力图</div><div class="chart-container" id="reproHeatmap" style="height:420px;"></div></div>
+                        <div class="grid grid-2 mb-2">
+                            <div class="dashboard-chart-card"><div class="card-title">表5-1 S型传感器标定 (0–1000N)</div><div class="chart-container" id="reproCalib" style="height:300px;"></div></div>
+                            <div class="card"><div class="card-header"><h3>标定与模型参数</h3></div><div class="card-body" id="calibInfo"></div></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script src="/js/charts.js"></script>
+    <script>
+        Nav.init();
+        let currentTestId = null, reproLoaded = false;
+
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const tab = btn.dataset.tab;
+            document.getElementById('tab-test').style.display = tab === 'test' ? '' : 'none';
+            document.getElementById('tab-repro').style.display = tab === 'repro' ? '' : 'none';
+            if (tab === 'repro' && !reproLoaded) loadRepro();
+            setTimeout(() => Charts.resizeAll(), 60);
+        }));
+
+        async function loadOverview() {
+            try {
+                const d = await API.get('/analysis?action=overview');
+                document.getElementById('overviewCards').innerHTML = `
+                    <div class="stat-card accent-cyan"><div class="stat-label">项目数</div><div class="stat-value">${d.projects}</div></div>
+                    <div class="stat-card accent-blue"><div class="stat-label">试验数</div><div class="stat-value">${d.tests}</div></div>
+                    <div class="stat-card accent-success"><div class="stat-label">平均剥离力</div><div class="stat-value">${Utils.formatNumber(d.avg_force,1)}<span class="stat-unit"> N</span></div></div>
+                    <div class="stat-card accent-warning"><div class="stat-label">总合格率</div><div class="stat-value">${Utils.formatNumber(d.pass_rate,1)}<span class="stat-unit"> %</span></div></div>`;
+            } catch (e) {}
+        }
+
+        async function loadTests() {
+            try {
+                const res = await API.get('/tests?per_page=100');
+                const sel = document.getElementById('testSelect');
+                const withData = (res.tests || []);
+                sel.innerHTML = withData.map(t => `<option value="${t.id}">${Utils.escapeHtml(t.sample_no)} · ${Utils.escapeHtml(t.project_name||'')} (${STATUS_LABELS[t.status]||t.status})</option>`).join('')
+                    || '<option value="">暂无试验</option>';
+                if (withData.length) { currentTestId = withData[0].id; loadTestAnalysis(currentTestId); }
+            } catch (e) {}
+        }
+
+        document.getElementById('testSelect').addEventListener('change', e => { currentTestId = e.target.value; loadTestAnalysis(currentTestId); });
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+            if (currentTestId) Utils.downloadCSV(`/data?action=export&test_id=${currentTestId}`, `test_${currentTestId}.csv`);
+        });
+
+        async function loadTestAnalysis(id) {
+            if (!id) return;
+            try {
+                const d = await API.get(`/data?action=analysis&test_id=${id}`);
+                const th = d.pass_threshold;
+                document.getElementById('testThreshold').textContent = `合格阈值 ${th} N`;
+                Charts.forceVsPositionChart('curveChart', d.force_vs_position || [], th);
+                Charts.histogramChart('histChart', d.force_distribution || [], th);
+                const stats = d.strip_stats || [];
+                Charts.forceBarChart('stripBarChart', stats.map(s => `#${s.strip_number}`), stats.map(s => s.avg_force), th);
+                const sm = d.summary || {};
+                Charts.passfailPieChart('passPie', sm.pass_count || 0, (sm.strip_count||0) - (sm.pass_count||0));
+                let rows = '<tr><th>条带</th><th>平均力(N)</th><th>峰值(N)</th><th>最小(N)</th><th>标准差</th><th>判定</th></tr>';
+                stats.forEach(s => { rows += `<tr><td>${s.strip_number}</td><td>${s.avg_force}</td><td>${s.max_force}</td><td>${s.min_force}</td><td>${s.std_force}</td><td>${s.pass_fail?'<span class="badge badge-completed">合格</span>':'<span class="badge badge-aborted">不合格</span>'}</td></tr>`; });
+                document.getElementById('stripTable').innerHTML = rows;
+            } catch (e) { Utils.showToast('分析加载失败: ' + e.message, 'error'); }
+        }
+
+        async function loadRepro() {
+            try {
+                const d = await API.get('/dataset?action=all');
+                reproLoaded = true;
+                document.getElementById('reproLoading').style.display = 'none';
+                document.getElementById('reproContent').style.display = '';
+
+                // 统计表
+                const c = d.stats.computed, p = d.stats.paper_reference;
+                const rows = [
+                    ['板型试样数量', c.board_samples, p.board_samples],
+                    ['P300 系列', c.board_P300, p.board_P300],
+                    ['P600 系列', c.board_P600, p.board_P600],
+                    ['管道试样数量', c.pipe_samples, p.pipe_samples],
+                    ['剥离条带总数', c.total_strips, p.total_strips],
+                    ['力-位采样点总数', c.total_points.toLocaleString(), '~3.55M'],
+                    ['平均剥离力 (N)', c.mean_force_n, p.mean_force_n],
+                    ['平均峰值力 (N)', c.mean_peak_force_n, p.mean_peak_force_n],
+                    ['代表样本合格率(%)', c.representative_pass_rate_pct, p.representative_pass_rate_pct],
+                    ['全数据集合格率(%)', c.dataset_pass_rate_pct, p.dataset_pass_rate_pct],
+                ];
+                document.getElementById('statsTable').innerHTML = '<tr><th>指标</th><th>实算值</th><th>论文值</th></tr>' +
+                    rows.map(r => `<tr><td>${r[0]}</td><td class="text-mono" style="color:var(--accent-cyan)">${r[1]}</td><td class="text-mono">${r[2]}</td></tr>`).join('');
+
+                // 曲线 5-6
+                Charts.singleCurveChart('reproCurve', d.curve.position, d.curve.force, d.curve.mean, d.histogram.pass_threshold);
+                // 直方图 5-8
+                Charts.histogramChart('reproHist', d.histogram.bins, d.histogram.pass_threshold);
+                // 热力图 5-7
+                Charts.heatmapChart('reproHeatmap', d.heatmap.matrix, d.heatmap.row_step_mm, 100);
+                // 标定 5-1
+                const f = d.calibration.force;
+                Charts.calibrationChart('reproCalib', f.points, f.slope, f.intercept_n, f.r_squared);
+                // 标定与模型信息
+                const sp = d.calibration.speed, ps = d.calibration.position, mp = d.model_params;
+                document.getElementById('calibInfo').innerHTML = `
+                    <div class="kv"><span>拉力标定 R²</span><b>${f.r_squared}</b></div>
+                    <div class="kv"><span>满量程最大误差</span><b>${f.max_rel_error_fs_pct}% FS</b></div>
+                    <div class="kv"><span>速度标定最大偏差</span><b>${sp.max_rel_dev_pct}%</b></div>
+                    <div class="kv"><span>位置复现最大偏差</span><b>${ps.max_dev_mm} mm</b></div>
+                    <div class="section-divider">剥离力模型 (拟合自 ${mp.sample_id})</div>
+                    <div class="kv"><span>平台力 plateau</span><b>${mp.plateau_mean} ± ${mp.plateau_sd} N</b></div>
+                    <div class="kv"><span>缺陷力 defect</span><b>${mp.defect_mean} ± ${mp.defect_sd} N</b></div>
+                    <div class="kv"><span>缺陷占比</span><b>${(mp.defect_fraction*100).toFixed(1)}%</b></div>`;
+            } catch (e) {
+                document.getElementById('reproLoading').innerHTML = `<div class="empty-hint">复现数据加载失败：${e.message}<br/>请确认已运行 <code>python -m analysis.web_export</code></div>`;
+            }
+        }
+
+        loadOverview();
+        loadTests();
+    </script>
+</body>
+</html>

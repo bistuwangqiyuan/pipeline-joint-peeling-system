@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/forms.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>👤 个人中心</h1>
+            </div>
+            <div class="page-body">
+                <div class="grid grid-2">
+                    <div class="card">
+                        <div class="card-header"><h3>账号信息</h3></div>
+                        <div class="card-body" id="info"><div class="loading-block">加载中...</div></div>
+                    </div>
+                    <div class="card" id="guestCard" style="display:none;">
+                        <div class="card-header"><h3>访客身份</h3></div>
+                        <div class="card-body">
+                            <p class="text-dim">您当前以访客身份浏览，仅可查看数据。登录授权账号即可进行试验控制与数据管理。</p>
+                            <a href="/index.html" class="btn btn-primary mt-2">前往登录</a>
+                        </div>
+                    </div>
+                    <div class="card" id="authCard">
+                        <div class="card-header"><h3>写入权限 / 授权码</h3></div>
+                        <div class="card-body">
+                            <div id="writeStatus" class="mb-2"></div>
+                            <div class="form-group">
+                                <label class="form-label">提交授权码以获得写入权限</label>
+                                <input class="form-control" id="authCode" placeholder="如 test12">
+                            </div>
+                            <button class="btn btn-primary" id="applyBtn">提交授权码</button>
+                        </div>
+                    </div>
+                    <div class="card" id="pwCard">
+                        <div class="card-header"><h3>修改密码</h3></div>
+                        <div class="card-body">
+                            <div class="form-group"><label class="form-label">原密码</label><input type="password" class="form-control" id="oldPw"></div>
+                            <div class="form-group"><label class="form-label">新密码</label><input type="password" class="form-control" id="newPw"></div>
+                            <div class="form-group"><label class="form-label">确认新密码</label><input type="password" class="form-control" id="newPw2"></div>
+                            <button class="btn btn-primary" id="pwBtn">保存新密码</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>
+        Nav.init();
+        let me = null;
+
+        function renderWrite() {
+            const el = document.getElementById('writeStatus');
+            if (me && me.has_write_access) {
+                el.innerHTML = '<span class="badge badge-success">已具备写入权限</span>';
+            } else {
+                el.innerHTML = '<span class="badge badge-warning">只读身份</span>';
+            }
+        }
+
+        async function load() {
+            try {
+                const d = await API.get('/auth?action=me');
+                me = d.user;
+                const roleLabel = (typeof ROLE_LABELS !== 'undefined' && ROLE_LABELS[me.role]) || me.role;
+                document.getElementById('info').innerHTML = `
+                    <div class="kv"><span>用户名</span><b>${Utils.escapeHtml(me.username)}</b></div>
+                    <div class="kv"><span>角色</span><b>${roleLabel}</b></div>
+                    <div class="kv"><span>手机号</span><b>${Utils.escapeHtml(me.phone || '未填写')}</b></div>
+                    <div class="kv"><span>写入权限</span><b>${me.has_write_access ? '是' : '否'}</b></div>
+                    <div class="kv"><span>注册时间</span><b>${me.created_at ? Utils.formatDate(me.created_at) : '-'}</b></div>`;
+                renderWrite();
+                if (me.guest) {
+                    document.getElementById('guestCard').style.display = '';
+                    document.getElementById('authCard').style.display = 'none';
+                    document.getElementById('pwCard').style.display = 'none';
+                }
+            } catch (e) { Utils.showToast('加载失败: ' + e.message, 'error'); }
+        }
+
+        document.getElementById('applyBtn').addEventListener('click', async () => {
+            const code = document.getElementById('authCode').value.trim();
+            if (!code) return Utils.showToast('请输入授权码', 'warning');
+            try {
+                const r = await API.post('/auth?action=apply_auth_code', { auth_code: code });
+                if (r.has_write_access) {
+                    if (r.token) Auth.setAuth(r.token, r.user);
+                    me.has_write_access = true; renderWrite();
+                    Utils.showToast('授权成功，已获得写入权限', 'success');
+                } else {
+                    Utils.showToast(r.message || '授权码无效', 'warning');
+                }
+            } catch (e) { Utils.showToast('提交失败: ' + e.message, 'error'); }
+        });
+
+        document.getElementById('pwBtn').addEventListener('click', async () => {
+            const oldPw = document.getElementById('oldPw').value;
+            const newPw = document.getElementById('newPw').value;
+            const newPw2 = document.getElementById('newPw2').value;
+            if (newPw.length < 3) return Utils.showToast('新密码至少3位', 'warning');
+            if (newPw !== newPw2) return Utils.showToast('两次输入的新密码不一致', 'warning');
+            try {
+                await API.post('/auth?action=change_password', { old_password: oldPw, new_password: newPw });
+                Utils.showToast('密码修改成功', 'success');
+                document.getElementById('oldPw').value = document.getElementById('newPw').value = document.getElementById('newPw2').value = '';
+            } catch (e) { Utils.showToast('修改失败: ' + e.message, 'error'); }
+        });
+
+        load();
+    </script>
+</body>
+</html>

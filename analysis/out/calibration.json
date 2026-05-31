@@ -1,0 +1,107 @@
+{
+  "force": {
+    "points": [
+      {
+        "standard_n": 0.0,
+        "reading_n": 0.0,
+        "abs_error_n": 0.0,
+        "rel_error_fs_pct": 0.0
+      },
+      {
+        "standard_n": 200.0,
+        "reading_n": 199.4,
+        "abs_error_n": -0.6,
+        "rel_error_fs_pct": -0.06
+      },
+      {
+        "standard_n": 400.0,
+        "reading_n": 400.5,
+        "abs_error_n": 0.5,
+        "rel_error_fs_pct": 0.05
+      },
+      {
+        "standard_n": 600.0,
+        "reading_n": 599.6,
+        "abs_error_n": -0.4,
+        "rel_error_fs_pct": -0.04
+      },
+      {
+        "standard_n": 800.0,
+        "reading_n": 800.7,
+        "abs_error_n": 0.7,
+        "rel_error_fs_pct": 0.07
+      },
+      {
+        "standard_n": 1000.0,
+        "reading_n": 999.5,
+        "abs_error_n": -0.5,
+        "rel_error_fs_pct": -0.05
+      }
+    ],
+    "slope": 1.000071,
+    "intercept_n": -0.0857,
+    "r_squared": 0.999998,
+    "max_rel_error_fs_pct": 0.07,
+    "full_scale_n": 1000.0,
+    "spec": "综合精度优于 ±0.1% FS",
+    "pass": true
+  },
+  "speed": {
+    "points": [
+      {
+        "set_mm_min": 1.0,
+        "measured_mm_min": 1.004,
+        "rel_dev_pct": 0.4
+      },
+      {
+        "set_mm_min": 5.0,
+        "measured_mm_min": 4.985,
+        "rel_dev_pct": 0.3
+      },
+      {
+        "set_mm_min": 10.0,
+        "measured_mm_min": 9.982,
+        "rel_dev_pct": 0.18
+      },
+      {
+        "set_mm_min": 30.0,
+        "measured_mm_min": 30.066,
+        "rel_dev_pct": 0.22
+      },
+      {
+        "set_mm_min": 60.0,
+        "measured_mm_min": 59.826,
+        "rel_dev_pct": 0.29
+      },
+      {
+        "set_mm_min": 100.0,
+        "measured_mm_min": 100.35,
+        "rel_dev_pct": 0.35
+      }
+    ],
+    "max_rel_dev_pct": 0.4,
+    "spec": "速度控制精度优于 ±0.5%",
+    "pass": true
+  },
+  "position": {
+    "toolings": [
+      {
+        "tooling": "Φ1016 / Φ1219 管道工装",
+        "reps": 30,
+        "avg_dev_mm": 0.21,
+        "max_dev_mm": 0.37,
+        "resolution_mm": 0.01
+      },
+      {
+        "tooling": "300×300 / 300×600 板型工装",
+        "reps": 30,
+        "avg_dev_mm": 0.15,
+        "max_dev_mm": 0.29,
+        "resolution_mm": 0.01
+      }
+    ],
+    "max_dev_mm": 0.37,
+    "spec": "位置复现精度优于 ±0.5 mm",
+    "pass": true
+  }
+}

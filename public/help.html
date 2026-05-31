@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帮助文档 - 管道补口自动剥离系统</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/animations.css">
+    <style>
+        .help-q { font-weight: 600; color: var(--text-primary); margin: 0.2rem 0 0.3rem; }
+        .help-a { color: var(--text-secondary); line-height: 1.8; margin-bottom: 1rem; }
+        .step-list { counter-reset: step; list-style: none; padding: 0; }
+        .step-list li { position: relative; padding: 0.5rem 0 0.5rem 2.4rem; line-height: 1.7; color: var(--text-secondary); }
+        .step-list li::before { counter-increment: step; content: counter(step); position: absolute; left: 0; top: 0.4rem; width: 1.6rem; height: 1.6rem; background: var(--accent-blue); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header scan-line-effect">
+                <h1>❔ 帮助文档</h1>
+            </div>
+            <div class="page-body">
+                <div class="grid grid-2">
+                    <div class="card">
+                        <div class="card-header"><h3>快速开始</h3></div>
+                        <div class="card-body">
+                            <ol class="step-list">
+                                <li>使用 <b>admin/admin</b> 登录，或以访客身份浏览（只读）。</li>
+                                <li>在「项目管理」中新建一个补口检测项目，填写管径规格、责任人等信息。</li>
+                                <li>进入「试验控制」，选择项目并配置剥离速度、最大行程、采样频率与合格阈值。</li>
+                                <li>点击「开始试验」，在「实时监控大屏」查看力-位移曲线与报警。</li>
+                                <li>试验结束后在「数据分析」查看统计，在「试验报告」导出 Word / CSV 报告。</li>
+                            </ol>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3>权限说明</h3></div>
+                        <div class="card-body">
+                            <div class="kv"><span>访客（未登录）</span><b>只读浏览全部数据</b></div>
+                            <div class="kv"><span>授权用户</span><b>持授权码（test12）可写</b></div>
+                            <div class="kv"><span>管理员</span><b>全部权限 + 用户/审计管理</b></div>
+                            <p class="help-a" style="margin-top:0.8rem;">如需写入权限，可在「个人中心」提交授权码，或注册时填写授权码。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <div class="card-header"><h3>常见问题</h3></div>
+                    <div class="card-body">
+                        <p class="help-q">Q：剥离力为什么会出现明显的下凹波谷？</p>
+                        <p class="help-a">A：波谷对应补口防腐层与管体之间的弱粘接或缺陷区域。良好粘接区力值维持在约 96 N 平台，缺陷区下降至 20–30 N，直方图呈典型双峰分布。</p>
+                        <p class="help-q">Q：如何紧急停止试验？</p>
+                        <p class="help-a">A：在「试验控制」页点击「急停」按钮，或直接按下空格键。系统会立即停机并记录审计日志。当力值超限或通信异常时，系统也会自动触发急停。</p>
+                        <p class="help-q">Q：合格判定阈值如何确定？</p>
+                        <p class="help-a">A：默认 70 N，可在试验参数或「系统设置」中调整。条带平均剥离力 ≥ 阈值判为合格。</p>
+                        <p class="help-q">Q：报告支持哪些格式？</p>
+                        <p class="help-a">A：支持在线预览、打印、CSV 导出、Word(.docx) 导出，以及对多份试验批量打包为 ZIP。</p>
+                        <p class="help-q">Q：数据是否可复现？</p>
+                        <p class="help-a">A：所有论文图表与统计均由 analysis/ 下的 Python 程序从真实 CSV 数据集直接计算，运行 <code>python analysis/run_all.py</code> 可一键复现表 5-1~5-4 与图 5-6/5-7/5-8/6-1。</p>
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <div class="card-header"><h3>技术支持</h3></div>
+                    <div class="card-body">
+                        <p class="help-a">如遇问题，请联系系统管理员或查阅「关于系统」页面的技术说明。本系统为对外正式项目，反馈与建议请提交至研究总院相关部门。</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/config.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/nav.js"></script>
+    <script>Nav.init();</script>
+</body>
+</html>
